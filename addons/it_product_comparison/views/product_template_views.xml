@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Back-office view: adds a "Technical Specifications" tab to the product
+    form (Sales or Inventory > Products > open a product), where the shop
+    staff type in the specs defined in models/product_template.py.
+-->
+<odoo>
+    <!-- A <record> creates or updates a database record when the module is
+         installed or upgraded. Here the record is a view (model ir.ui.view),
+         that is, a description of a screen. -->
+    <record id="product_template_form_view_technical_specs" model="ir.ui.view">
+        <field name="name">product.template.form.technical.specifications</field>
+        <!-- The model whose records this form shows -->
+        <field name="model">product.template</field>
+        <!-- Extend the standard product form of the "product" module
+             instead of replacing it -->
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <!-- xpath finds the <notebook> (the group of tabs at the bottom
+                 of the form); position="inside" adds our tab as its last tab -->
+            <xpath expr="//notebook" position="inside">
+                <page string="Technical Specifications">
+                    <!-- Each <group> is a titled column of fields; each
+                         <field> shows one of our new product fields -->
+                    <group>
+                        <group string="General">
+                            <field name="brand"/>
+                            <field name="model_name"/>
+                            <field name="operating_system"/>
+                        </group>
+                        <group string="Performance">
+                            <field name="processor"/>
+                            <field name="ram"/>
+                            <field name="graphics_card"/>
+                        </group>
+                        <group string="Storage">
+                            <field name="storage_capacity"/>
+                            <field name="storage_type"/>
+                        </group>
+                        <group string="Display">
+                            <field name="screen_size"/>
+                            <field name="screen_resolution"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    QWeb template of the public page /it-compare.
+
+    QWeb is Odoo's HTML template language: normal HTML plus "t-" attributes
+    that Odoo replaces when it builds the page. The variables used here
+    (products, specs, use_links, recommendation, ...) come from the
+    dictionary passed to request.render() in controllers/main.py.
+
+    QWeb directives used in this file (explained once here):
+    - t-call="x":      insert the template x around this content (here,
+                       the website layout with its header and footer).
+    - t-set / t-value: create a variable for the rest of the block.
+    - t-if / t-elif / t-else: show the element only if the condition is
+                       true (like Python if / elif / else).
+    - t-foreach="list" t-as="item": repeat the element once per item of
+                       the list (like a Python for loop). Inside the loop,
+                       item_last is True for the last item.
+    - t-out="expr":    write the value of a Python expression as text. Text
+                       is escaped, so HTML in a product name cannot break
+                       the page. (t-esc is the older name of t-out.)
+    - t-att-name="expr": set the HTML attribute "name" from an expression.
+    - t-attf-name="text #{expr}": same, but with text mixed with #{...}.
+    - t-field="record.field": show a field formatted by Odoo (here a price
+                       with its currency).
+-->
+<odoo>
+    <!-- id="compare_page" is the name used by the controller:
+         request.render('it_product_comparison.compare_page', ...) -->
+    <template id="compare_page" name="IT Product Comparison">
+        <!-- Wrap the page in the website layout (menu, header, footer) -->
+        <t t-call="website.layout">
+            <!-- Text added to the browser tab title -->
+            <t t-set="additional_title">Compare products</t>
+            <div id="wrap" class="container my-4">
+                <!-- Page header -->
+                <h1 class="mb-4">Compare products</h1>
+
+                <!-- Fewer than 2 valid products: nothing to compare, show a
+                     message instead of the chooser and the table.
+                     (&lt; is the XML way to write the "<" sign.) -->
+                <t t-if="len(products) &lt; 2">
+                    <div class="alert alert-info">
+                        Select at least two products to compare.
+                        <a href="/shop" class="alert-link">Back to shop</a>
+                    </div>
+                </t>
+                <t t-else="">
+                    <!-- Guided chooser: plain GET links, works without JavaScript -->
+                    <!-- id="it_chooser" lets the button links (#it_chooser)
+                         scroll back to this block after the page reloads. -->
+                    <div id="it_chooser" class="card mb-4">
+                        <div class="card-body">
+                            <h2 class="h4 mb-3">Not sure which one to pick?</h2>
+
+                            <!-- Question 1: use case buttons. One link per
+                                 entry of use_links. The selected answer
+                                 gets a filled button (btn-primary), the
+                                 others an outlined one. -->
+                            <p class="fw-bold mb-2">What will you mainly use it for?</p>
+                            <div class="mb-3">
+                                <a t-foreach="use_links" t-as="link"
+                                   t-att-href="link['url']"
+                                   t-attf-class="btn btn-sm me-2 mb-2 #{'btn-primary' if link['active'] else 'btn-outline-primary'}"
+                                   t-out="link['label']"/>
+                            </div>
+
+                            <!-- Question 2: budget buttons (optional). The
+                                 "Skip" link removes the budget from the URL;
+                                 it is bold when no budget is chosen. -->
+                            <p class="fw-bold mb-2">
+                                What is your budget?
+                                <span class="fw-normal text-muted">(optional)</span>
+                            </p>
+                            <div class="mb-3">
+                                <a t-foreach="budget_links" t-as="link"
+                                   t-att-href="link['url']"
+                                   t-attf-class="btn btn-sm me-2 mb-2 #{'btn-secondary' if link['active'] else 'btn-outline-secondary'}"
+                                   t-out="link['label']"/>
+                                <a t-att-href="skip_budget_url"
+                                   t-attf-class="btn btn-sm btn-link mb-2 #{'fw-bold' if not budget else ''}">
+                                    Skip
+                                </a>
+                            </div>
+
+                            <!-- Recommendation box: only shown once a use case
+                                 is chosen (recommendation is None before).
+                                 Its content is computed in Python by
+                                 product.template._it_recommend(). -->
+                            <div t-if="recommendation" class="border rounded p-3 bg-light">
+                                <p class="text-muted small mb-1">
+                                    Our suggestion for
+                                    <strong t-out="recommendation['use_label']"/>
+                                </p>
+                                <!-- Recommended product, linked to its shop page -->
+                                <h3 class="h5">
+                                    <a t-att-href="recommendation['product'].website_url"
+                                       t-out="recommendation['product'].name"/>
+                                    <span t-if="recommendation['over_budget']"
+                                          class="badge text-bg-warning ms-2">Above your budget</span>
+                                </h3>
+                                <!-- Plain-language reasons and missing-data notes -->
+                                <ul class="mb-2">
+                                    <li t-foreach="recommendation['reasons']" t-as="reason"
+                                        t-out="reason"/>
+                                </ul>
+                                <!-- Score of every product, e.g. "HP Pavilion 15 6.7,
+                                     Lenovo IdeaPad 3 8.0". result_last is True on the
+                                     last loop turn, so no comma is added after it. -->
+                                <p class="small text-muted mb-2">
+                                    Score (out of <t t-out="recommendation['max_score']"/>):
+                                    <t t-foreach="recommendation['results']" t-as="result">
+                                        <t t-out="result['product'].name"/>
+                                        <t t-out="result['score']"/><t t-if="not result_last">, </t>
+                                    </t>
+                                </p>
+                                <!-- Reminder that this is only a guide -->
+                                <p class="small mb-0">
+                                    <i class="fa fa-info-circle me-1"/>
+                                    This is a guide based on the specifications.
+                                    Compare the details below before you decide.
+                                </p>
+                            </div>
+                            <!-- No use case chosen yet -->
+                            <p t-else="" class="text-muted small mb-0">
+                                Pick a use above to get a suggestion.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Comparison table: one column per product, one row per
+                         spec. table-responsive adds a horizontal scroll bar
+                         on small screens. -->
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle">
+                            <!-- Table header: picture, name and price of each product -->
+                            <thead>
+                                <tr>
+                                    <th>Specification</th>
+                                    <th t-foreach="products" t-as="product" class="text-center">
+                                        <a t-att-href="product.website_url">
+                                            <img t-att-src="website.image_url(product, 'image_128')"
+                                                 t-att-alt="product.name"
+                                                 class="img-fluid mb-2"
+                                                 style="max-height: 100px;"/>
+                                            <div t-out="product.name"/>
+                                        </a>
+                                        <!-- Price formatted with the product's currency -->
+                                        <div class="fw-normal mt-1"
+                                             t-field="product.list_price"
+                                             t-options="{'widget': 'monetary', 'display_currency': product.currency_id}"/>
+                                        <!-- Budget badge: shown when a budget is chosen
+                                             and this product costs more (the list
+                                             over_budget_ids comes from the controller) -->
+                                        <span t-if="product.id in over_budget_ids"
+                                              class="badge text-bg-warning">Above your budget</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- One row per spec. spec is a pair
+                                     (field name, label): spec[0] = 'ram',
+                                     spec[1] = 'RAM'. -->
+                                <tr t-foreach="specs" t-as="spec">
+                                    <!-- Row label with an (i) icon. The title
+                                         attribute shows the glossary sentence
+                                         as a tooltip when the mouse is over
+                                         it; aria-label reads it to screen
+                                         readers. Brand and Model have no icon. -->
+                                    <td class="fw-bold">
+                                        <t t-out="spec[1]"/>
+                                        <i t-if="spec[0] in spec_help"
+                                           class="fa fa-info-circle text-muted ms-1"
+                                           role="img"
+                                           t-att-title="spec_help[spec[0]]"
+                                           t-att-aria-label="spec_help[spec[0]]"/>
+                                    </td>
+                                    <!-- One cell per product -->
+                                    <t t-foreach="products" t-as="product">
+                                        <!-- "Best" cell: best_cells (computed in the
+                                             controller) says which products have the
+                                             highest value in the RAM, storage and
+                                             screen size rows. Those cells get a light
+                                             green background (table-success) and a
+                                             "Best" label. -->
+                                        <t t-set="is_best"
+                                           t-value="product.id in best_cells.get(spec[0], ())"/>
+                                        <td t-att-class="'table-success' if is_best else None">
+                                            <!-- The value as text, or "-" when empty -->
+                                            <t t-out="get_spec_value(product, spec[0]) or '-'"/>
+                                            <span t-if="is_best" class="badge text-bg-success ms-1">Best</span>
+                                        </td>
+                                    </t>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Plain-language glossary, collapsed by default -->
+                    <!-- Bootstrap accordion: the button opens and closes the
+                         panel below it. data-bs-toggle and data-bs-target
+                         are read by Bootstrap's JavaScript, which the
+                         website already loads; we write no JavaScript.
+                         "collapsed" and "collapse" make it start closed. -->
+                    <div class="accordion mb-4" id="it_spec_glossary">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#it_spec_glossary_body"
+                                        aria-expanded="false"
+                                        aria-controls="it_spec_glossary_body">
+                                    What do these specs mean?
+                                </button>
+                            </h2>
+                            <div id="it_spec_glossary_body" class="accordion-collapse collapse"
+                                 data-bs-parent="#it_spec_glossary">
+                                <div class="accordion-body">
+                                    <!-- One title (dt) and sentence (dd) per
+                                         entry of GLOSSARY in controllers/main.py -->
+                                    <dl class="mb-0">
+                                        <t t-foreach="glossary" t-as="entry">
+                                            <dt t-out="entry[0]"/>
+                                            <dd t-out="entry[1]"/>
+                                        </t>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="/shop" class="btn btn-secondary">Back to shop</a>
+                </t>
+            </div>
+        </t>
+    </template>
+</odoo>

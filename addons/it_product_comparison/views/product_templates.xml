@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Adds the "Compare this product" button and the "Compare with" list to the
+    product page of the online shop.
+
+    We do not copy the shop's product page. inherit_id="website_sale.product"
+    tells Odoo to take the existing page template of the website_sale module
+    and apply our change to it. If website_sale is updated, our change is
+    still applied on top of the new version.
+-->
+<odoo>
+    <template id="product_compare_section" inherit_id="website_sale.product"
+              name="IT Product Comparison: Compare section">
+        <!-- Placed right below the add-to-cart form (and its alerts) -->
+        <!--
+            xpath: a search expression that finds one element in the original
+            template. This one finds the <t> element that calls
+            "website_sale.product_accordion" (the collapsible product details
+            block). position="before" inserts our section just before it,
+            which is right below the add-to-cart form.
+        -->
+        <xpath expr="//t[@t-call='website_sale.product_accordion']" position="before">
+            <!-- Product page "Compare with" section -->
+            <div id="it_compare_section" class="my-3">
+                <!-- Opens the compare page with only this product; the
+                     page then asks to select at least two products.
+                     t-attf-href builds the link: #{product.id} is replaced
+                     by the id of the product shown on the page. -->
+                <a t-attf-href="/it-compare?ids=#{product.id}"
+                   class="btn btn-outline-primary btn-sm">
+                    <i class="fa fa-exchange me-1"/> Compare this product
+                </a>
+                <!-- t-set stores in a variable up to 3 similar products
+                     (same shop category), found by the Python method
+                     _get_it_compare_candidates() in models/product_template.py -->
+                <t t-set="it_compare_others" t-value="product._get_it_compare_candidates(3)"/>
+                <!-- t-if: the block is shown only if similar products exist -->
+                <div t-if="it_compare_others" class="mt-2">
+                    <strong>Compare with</strong>
+                    <ul class="list-unstyled mb-0">
+                        <!-- t-foreach / t-as: one list item per similar
+                             product, available as "other" inside the loop.
+                             Each link compares this product with that one.
+                             t-out writes the product name as safe text
+                             (t-esc is the older name of t-out). -->
+                        <li t-foreach="it_compare_others" t-as="other">
+                            <a t-attf-href="/it-compare?ids=#{product.id},#{other.id}"
+                               t-out="other.name"/>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>
